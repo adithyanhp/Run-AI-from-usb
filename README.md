@@ -38,6 +38,61 @@ USB_Drive_Root/
 4. Select your hardware profile (e.g., *Home Mode* for 16GB RAM) when prompted.
 5. The script will initialize Llamafile in the background and open the local AI chat interface in your default web browser.
 
+## 🌐 Online Access (AI Web Search)
+
+The Windows launcher can let the local AI search the internet for the latest news, software versions and coding details. The model still runs on your own PC; only the search goes online.
+
+### What Is Used
+
+| Part | Role |
+|---|---|
+| **llamafile 0.10.6** (built on llama.cpp) | Runs the model and provides the Web UI with tool calling. |
+| **MCP (Model Context Protocol)** | The standard the Web UI uses to connect to outside tools. |
+| **Exa hosted MCP server** (`https://mcp.exa.ai/mcp`) | Provides web search (`web_search_exa`) and page reading (`web_fetch_exa`). |
+| **`webui-config.json`** | Created by the `.bat` on every start. Holds the Exa server address, today's date and search instructions. |
+| **`qwen-coder-tools.jinja`** | Chat template used by Qwen 2.5 Coder so that its tool calls are actually run. |
+| **Launch options** | `--jinja` enables tool calling, `--webui-config-file` loads the config and `--chat-template-file` loads the template (model 1 only). |
+
+### How It Works
+
+1. You ask a question in the Web UI.
+2. The model decides it needs fresh information and writes a search request (a tool call).
+3. The Web UI sends the request to the Exa server over the internet.
+4. Exa returns the search results to the chat.
+5. The model reads the results and writes the answer with source links.
+
+For Qwen 2.5 Coder, page reading is offered only when one of your messages contains a link. This stops the model from opening page after page.
+
+### Files Needed
+
+Keep these in the same folder:
+
+```text
+│── start.bat
+│── qwen-coder-tools.jinja    # Required for model 1
+│── llamafile-0.10.6.exe
+│── qwen2.5-coder-7b-instruct-q4_k_m.gguf
+└── qwen3-4b-thinking-2507.Q4_K_M.gguf
+```
+
+`webui-config.json` is created automatically.
+
+### How to Use
+
+1. Connect the PC to the internet and run the `.bat` file.
+2. Start a **new chat**, click **+**, open the MCP servers option and turn on **Exa Web Search**.
+3. Ask, for example: *"Search the web for the latest Django release and give me the link."*
+4. Check for a **"Searched web for..."** line above the answer. Without it, the answer did not come from a live search.
+
+### Limits and Privacy
+
+* Exa works without an API key at a limited free rate. For error `403` or `429`, get a key from [dashboard.exa.ai](https://dashboard.exa.ai) and add it to `set "EXA_KEY="` in the `.bat` file. Never publish your key.
+* Keyless access needs a direct IPv4 connection.
+* Search queries and requested links are sent to Exa. Do not include passwords or private code while search is on.
+* With search on, asking Qwen 2.5 Coder for sample JSON may be mistaken for a tool call. Turn search off for those questions.
+* Web access is set up in the Windows `.bat` launcher only. The steps above do not apply to `Start.sh`.
+* Small local models can misread results, so check important facts against the source link.
+
 ## 🐧 Linux Guide (Debian/Ubuntu, Arch, Fedora)
 
 The same USB drive also works on Linux using the included `Start.sh` launcher. It offers the same model menu, the same Home/Office hardware modes and the same automatic CPU thread and RAM detection as the Windows script.
