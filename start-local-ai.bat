@@ -25,6 +25,17 @@ if %THREADS% LSS 2 set THREADS=2
 set SYSTEM_RAM=0
 for /f %%a in ('powershell -NoProfile -Command "([math]::Round((Get-CimInstance Win32_PhysicalMemory | Measure-Object -Property Capacity -Sum).Sum / 1GB))" 2^>nul') do set SYSTEM_RAM=%%a
 
+:: ---------- INTERNET ACCESS (Web Search) ----------
+:: Works without a key (limited). If you get error 403 or 429,
+:: paste a free key from dashboard.exa.ai after the = sign below.
+set "EXA_KEY="
+set "EXA_URL=https://mcp.exa.ai/mcp"
+if defined EXA_KEY set "EXA_URL=https://mcp.exa.ai/mcp?exaApiKey=%EXA_KEY%"
+set "TODAY=unknown"
+for /f %%a in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd" 2^>nul') do set TODAY=%%a
+> "webui-config.json" echo {"systemMessage":"You are a helpful assistant. Today's date is %TODAY%. For news, recent events, software versions and latest coding details, use the web search tool before answering, and give the source links. Search once for each separate thing the user asks about, with at most 3 results each. Then answer in plain text. Open a web page only when the user gives you a link.","mcpServers":"[{\"id\":\"exa-search\",\"enabled\":true,\"name\":\"Exa Web Search\",\"url\":\"%EXA_URL%\",\"useProxy\":false}]"}
+:: --------------------------------------------------
+
 :choose_model
 cls
 echo ==========================================================
@@ -45,17 +56,17 @@ set /p mchoice="Select Model (1 or 2) and press Enter: "
 
 if "%mchoice%"=="1" (
     set "MODEL_NAME=qwen2.5-coder-7b-instruct-q4_k_m.gguf"
-    set "GPU_LAYERS=22"
-    set "CTX_HOME=8192"
-    set "CTX_OFFICE=4096"
-    set "EXTRA_FLAGS=--temp 0.2"
+    set "GPU_LAYERS=18"
+    set "CTX_HOME=16384"
+    set "CTX_OFFICE=8192"
+    set "EXTRA_FLAGS=--temp 0.2 --jinja --chat-template-file qwen-coder-tools.jinja"
     goto verify_model
 )
 if "%mchoice%"=="2" (
     set "MODEL_NAME=qwen3-4b-thinking-2507.Q4_K_M.gguf"
-    set "GPU_LAYERS=99"
-    set "CTX_HOME=8192"
-    set "CTX_OFFICE=4096"
+    set "GPU_LAYERS=24"
+    set "CTX_HOME=16384"
+    set "CTX_OFFICE=8192"
     set "EXTRA_FLAGS="
     goto verify_model
 )
@@ -86,10 +97,10 @@ echo ==========================================================
 echo STEP 2: CHOOSE HARDWARE MODE FOR THIS PC
 echo ==========================================================
 echo.
-echo  [1] Home Mode   (Acer Nitro / 16GB+ RAM / 8K Tokens)
+echo  [1] Home Mode   (Acer Nitro / 16GB+ RAM / 16K Tokens)
 echo      - Full precision memory for perfect code accuracy.
 echo.
-echo  [2] Office Mode (Work PC / 8GB RAM / 4K Tokens)
+echo  [2] Office Mode (Work PC / 8GB RAM / 8K Tokens)
 echo      - Streams from USB to protect low-RAM systems.
 echo.
 echo ==========================================================
@@ -125,12 +136,13 @@ echo - Output Tokens   : UNLIMITED (-n -1)
 echo - High Accuracy   : ENABLED (KV Cache is full precision)
 echo - GPU Safety      : %GPU_LAYERS% Layers offloaded
 echo - USB Bypass      : ON (--no-mmap into RAM)
+echo - Web Search      : ON (turn on "Exa Web Search" from the + button)
 echo.
 echo Launching server... Web UI will open shortly at http://127.0.0.1:8080
 echo (To shut down the AI safely, just close this window.)
 echo.
 start "" cmd /c "timeout /t 4 /nobreak >nul && start http://127.0.0.1:8080"
-.\llamafile-0.10.6.exe --server --model "%MODEL_NAME%" -ngl %GPU_LAYERS% -fa on --ctx-size %CTX_HOME% -n -1 --keep 1024 -t %THREADS% -b 512 -ub 512 --no-mmap -np 1 %EXTRA_FLAGS% --host 127.0.0.1 --port 8080
+.\llamafile-0.10.6.exe --server --model "%MODEL_NAME%" -ngl %GPU_LAYERS% -fa on --ctx-size %CTX_HOME% -n -1 --keep 1024 -t %THREADS% -b 512 -ub 512 --no-mmap -np 1 %EXTRA_FLAGS% --jinja --webui-config-file "webui-config.json" --host 127.0.0.1 --port 8080
 goto end
 
 :launch_office
@@ -144,12 +156,13 @@ echo - Output Tokens   : UNLIMITED (-n -1)
 echo - High Accuracy   : ENABLED (KV Cache is full precision)
 echo - GPU Safety      : %GPU_LAYERS% Layers offloaded
 echo - USB Bypass      : OFF (Safe streaming from USB)
+echo - Web Search      : ON (turn on "Exa Web Search" from the + button)
 echo.
 echo Launching server... Web UI will open shortly at http://127.0.0.1:8080
 echo (To shut down the AI safely, just close this window.)
 echo.
 start "" cmd /c "timeout /t 4 /nobreak >nul && start http://127.0.0.1:8080"
-.\llamafile-0.10.6.exe --server --model "%MODEL_NAME%" -ngl %GPU_LAYERS% -fa on --ctx-size %CTX_OFFICE% -n -1 --keep 1024 -t %THREADS% -b 512 -ub 512 -np 1 %EXTRA_FLAGS% --host 127.0.0.1 --port 8080
+.\llamafile-0.10.6.exe --server --model "%MODEL_NAME%" -ngl %GPU_LAYERS% -fa on --ctx-size %CTX_OFFICE% -n -1 --keep 1024 -t %THREADS% -b 512 -ub 512 -np 1 %EXTRA_FLAGS% --jinja --webui-config-file "webui-config.json" --host 127.0.0.1 --port 8080
 goto end
 
 :end
